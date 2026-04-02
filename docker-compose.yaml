@@ -1,0 +1,19 @@
+# NÃO ALTERE ESTE ARQUIVO
+services:
+  mysql-db:
+    image: mysql:8.0
+    container_name: sql-challenge
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: rootpass
+      MYSQL_DATABASE: challenge
+      MYSQL_USER: admin
+      MYSQL_PASSWORD: psw123
+    ports:
+      - "3306:3306"
+    volumes:
+      - ./init.sql:/docker-entrypoint-initdb.d/init.sql
+      - mysql_data:/var/lib/mysql
+
+volumes:
+  mysql_data:
