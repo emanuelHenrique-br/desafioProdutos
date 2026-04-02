@@ -1,24 +1,20 @@
-// banco.js
 const mysql = require('mysql2/promise');
 
-// Configuração da conexão (valores do docker-compose.yml)
 const dbConfig = {
-    host: 'localhost',      // porque a porta 3306 está mapeada para o host
+    host: 'localhost',      
     port: 3306,
-    user: 'admin',          // conforme docker-compose: MYSQL_USER
-    password: 'psw123',     // MYSQL_PASSWORD
-    database: 'challenge'   // MYSQL_DATABASE
+    user: 'admin',          
+    password: 'psw123',     
+    database: 'challenge'   
 };
 
-let connection; // será inicializada na função initDatabase()
+let connection; 
 
-// Inicializa a conexão e garante que a tabela/products exista
 async function initDatabase() {
     try {
         connection = await mysql.createConnection(dbConfig);
-        console.log('✅ Conectado ao MySQL com sucesso!');
+        console.log('Conectado ao MySQL com sucesso!');
 
-        // Cria a tabela se não existir (garantia extra, além do init.sql)
         await connection.execute(`
             CREATE TABLE IF NOT EXISTS products (
                 id INT PRIMARY KEY AUTO_INCREMENT,
@@ -27,7 +23,6 @@ async function initDatabase() {
             )
         `);
 
-        // Verifica se a tabela está vazia e insere dados de exemplo se necessário
         const [rows] = await connection.execute('SELECT COUNT(*) as total FROM products');
         if (rows[0].total === 0) {
             const produtos = [
@@ -43,19 +38,17 @@ async function initDatabase() {
             for (const [name, price] of produtos) {
                 await connection.execute('INSERT INTO products (name, price) VALUES (?, ?)', [name, price]);
             }
-            console.log('📦 Dados de exemplo inseridos!');
+            console.log('Dados de exemplo inseridos!');
         }
 
         return true;
     } catch (err) {
-        console.error('❌ Erro ao conectar/inicializar MySQL:', err.message);
+        console.error('Erro ao conectar/inicializar MySQL:', err.message);
         throw err;
     }
 }
 
-// Função principal para buscar produto por ID (igual ao SQLite, mas adaptada)
 async function buscarProdutoPorId(id) {
-    // Validação do ID
     if (!id || isNaN(id) || id <= 0) {
         return {
             erro: true,
@@ -79,7 +72,7 @@ async function buscarProdutoPorId(id) {
         if (rows.length === 0) {
             return {
                 erro: true,
-                mensagem: `❌ Produto com ID ${id} não encontrado.`
+                mensagem: `Produto com ID ${id} não encontrado.`
             };
         } else {
             const row = rows[0];
@@ -94,7 +87,6 @@ async function buscarProdutoPorId(id) {
     }
 }
 
-// Função que roda a aplicação via linha de comando ou teste
 async function runApp() {
     const [, , argId] = process.argv;
 
@@ -105,19 +97,17 @@ async function runApp() {
         return;
     }
 
-    // Teste rápido sem argumento
-    console.log('\n🚀 TESTANDO A FUNÇÃO\n');
-    console.log('🔍 Buscando ID 1:');
+    console.log('\nTESTANDO A FUNÇÃO\n');
+    console.log('Buscando ID 1:');
     const prod1 = await buscarProdutoPorId(1);
     console.log(JSON.stringify(prod1, null, 2));
-    console.log('\n🔍 Buscando ID 99:');
+    console.log('\nBuscando ID 99:');
     const prod2 = await buscarProdutoPorId(99);
     console.log(JSON.stringify(prod2, null, 2));
 
     await connection.end();
 }
 
-// Inicialização e execução principal
 initDatabase()
     .then(() => runApp())
     .catch(err => {
@@ -126,5 +116,4 @@ initDatabase()
         process.exit(1);
     });
 
-// Exporta a função para uso em outros módulos (igual ao original)
 module.exports = { buscarProdutoPorId };
