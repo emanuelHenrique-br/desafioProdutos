@@ -1,119 +1,56 @@
-const mysql = require('mysql2/promise');
-
-const dbConfig = {
-    host: 'localhost',      
-    port: 3306,
-    user: 'admin',          
-    password: 'psw123',     
-    database: 'challenge'   
-};
-
-let connection; 
-
+const produtosExemplo = [
+    ['mesa', 500], ['computador', 5000], ['livro', 50], ['hamburguer', 10],
+    ['balinha', 2], ['camiseta', 25], ['celular', 1000], ['fone', 75]
+];
+let connection;
+function lerConfiguracao(env = process.env) {
+    if (!env.DB_PASSWORD) throw new Error('Defina DB_PASSWORD no ambiente ou no arquivo .env.');
+    const port = Number(env.DB_PORT || 3306);
+    if (!Number.isInteger(port) || port < 1 || port > 65535) throw new Error('DB_PORT deve ser uma porta válida.');
+    return { host: env.DB_HOST || '127.0.0.1', port, user: env.DB_USER || 'app',
+        password: env.DB_PASSWORD, database: env.DB_NAME || 'challenge' };
+}
+function criarConsultaProdutos(db) {
+    return async function buscarProdutoPorId(id) {
+        const value = typeof id === 'string' ? id.trim() : id;
+        const valido = typeof value === 'number' || (typeof value === 'string' && /^[1-9]\d*$/.test(value));
+        const numero = Number(value);
+        if (!valido || !Number.isSafeInteger(numero) || numero <= 0)
+            return { erro: true, mensagem: 'ID inválido. Forneça um número inteiro maior que zero.' };
+        if (!db) return { erro: true, mensagem: 'Conexão com o banco não foi inicializada.' };
+        const [rows] = await db.execute('SELECT id, name AS nome, price AS preco FROM products WHERE id = ?', [numero]);
+        if (rows.length === 0) return { erro: true, mensagem: `Produto com ID ${numero} não encontrado.` };
+        const { id: produtoId, nome, preco } = rows[0];
+        // DECIMAL é mantido como string, conforme o retorno padrão do mysql2.
+        return { id: produtoId, nome, preco };
+    };
+}
 async function initDatabase() {
-    try {
-        connection = await mysql.createConnection(dbConfig);
-        console.log('Conectado ao MySQL com sucesso!');
-
-        await connection.execute(`
-            CREATE TABLE IF NOT EXISTS products (
-                id INT PRIMARY KEY AUTO_INCREMENT,
-                name VARCHAR(255) NOT NULL,
-                price DECIMAL(10,2) NOT NULL
-            )
-        `);
-
-        const [rows] = await connection.execute('SELECT COUNT(*) as total FROM products');
-        if (rows[0].total === 0) {
-            const produtos = [
-                ['mesa', 500],
-                ['computador', 5000],
-                ['livro', 50],
-                ['hamburguer', 10],
-                ['balinha', 2],
-                ['camiseta', 25],
-                ['celular', 1000],
-                ['fone', 75]
-            ];
-            for (const [name, price] of produtos) {
-                await connection.execute('INSERT INTO products (name, price) VALUES (?, ?)', [name, price]);
-            }
-            console.log('Dados de exemplo inseridos!');
-        }
-
-        return true;
-    } catch (err) {
-        console.error('Erro ao conectar/inicializar MySQL:', err.message);
-        throw err;
+    const config = lerConfiguracao();
+    const mysql = require('mysql2/promise');
+    connection = await mysql.createConnection(config);
+    await connection.execute(`CREATE TABLE IF NOT EXISTS products (
+        id INT PRIMARY KEY AUTO_INCREMENT, name VARCHAR(100) NOT NULL, price DECIMAL(10,2) NOT NULL
+    )`);
+    const [rows] = await connection.execute('SELECT COUNT(*) AS total FROM products');
+    if (Number(rows[0].total) === 0) {
+        for (const produto of produtosExemplo)
+            await connection.execute('INSERT INTO products (name, price) VALUES (?, ?)', produto);
     }
 }
-
-async function buscarProdutoPorId(id) {
-    if (!id || isNaN(id) || id <= 0) {
-        return {
-            erro: true,
-            mensagem: 'ID inválido. Forneça um ID válido maior que zero.'
-        };
-    }
-
-    if (!connection) {
-        return {
-            erro: true,
-            mensagem: 'Conexão com o banco não foi inicializada.'
-        };
-    }
-
-    try {
-        const [rows] = await connection.execute(
-            'SELECT id, name AS nome, price AS preco FROM products WHERE id = ?',
-            [id]
-        );
-
-        if (rows.length === 0) {
-            return {
-                erro: true,
-                mensagem: `Produto com ID ${id} não encontrado.`
-            };
-        } else {
-            const row = rows[0];
-            return {
-                id: row.id,
-                nome: row.nome,
-                preco: row.preco
-            };
-        }
-    } catch (err) {
-        throw new Error(`Erro na consulta: ${err.message}`);
-    }
+async function buscarProdutoPorId(id) { return criarConsultaProdutos(connection)(id); }
+async function fecharBanco() {
+    if (connection) { const atual = connection; connection = undefined; await atual.end(); }
 }
-
 async function runApp() {
-    const [, , argId] = process.argv;
-
-    if (argId) {
-        const produto = await buscarProdutoPorId(argId);
-        console.log(JSON.stringify(produto, null, 2));
-        await connection.end();
-        return;
-    }
-
-    console.log('\nTESTANDO A FUNÇÃO\n');
-    console.log('Buscando ID 1:');
-    const prod1 = await buscarProdutoPorId(1);
-    console.log(JSON.stringify(prod1, null, 2));
-    console.log('\nBuscando ID 99:');
-    const prod2 = await buscarProdutoPorId(99);
-    console.log(JSON.stringify(prod2, null, 2));
-
-    await connection.end();
+    try {
+        await initDatabase();
+        const ids = process.argv[2] === undefined ? [1, 99] : [process.argv[2]];
+        for (const id of ids) console.log(JSON.stringify(await buscarProdutoPorId(id), null, 2));
+    } finally { await fecharBanco(); }
 }
-
-initDatabase()
-    .then(() => runApp())
-    .catch(err => {
-        console.error('Erro fatal:', err);
-        if (connection) connection.end();
-        process.exit(1);
-    });
-
-module.exports = { buscarProdutoPorId };
+// Importar o módulo não abre conexão, não insere dados e não encerra o processo.
+if (require.main === module) {
+    runApp().catch(error => { console.error(`Erro: ${error.message}`); process.exitCode = 1; });
+}
+module.exports = { criarConsultaProdutos, lerConfiguracao, initDatabase, buscarProdutoPorId, fecharBanco };

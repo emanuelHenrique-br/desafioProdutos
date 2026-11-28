@@ -1,17 +1,23 @@
 {
   "name": "desafio-produto-local",
   "version": "1.0.0",
-  "description": "",
-  "main": "index.js",
+  "description": "Consulta de produtos via terminal com Node.js, MySQL e testes automatizados.",
+  "main": "banco.js",
   "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1"
+    "start": "node --env-file=.env banco.js",
+    "test": "node --test test/produtos.test.js",
+    "test:integration": "node --env-file=.env --test test/integration.test.js",
+    "db:up": "docker compose --env-file .env up -d --wait",
+    "db:down": "docker compose --env-file .env down"
   },
   "keywords": [],
   "author": "",
   "license": "ISC",
   "type": "commonjs",
   "dependencies": {
-    "mysql2": "^3.20.0",
-    "sqlite3": "^5.1.7"
+    "mysql2": "^3.20.0"
+  },
+  "engines": {
+    "node": ">=22"
   }
 }
