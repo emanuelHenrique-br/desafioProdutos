@@ -1,5 +1,7 @@
 # Consulta de produtos — Node.js + MySQL
 
+[![Node CI](https://github.com/emanuelHenrique-br/desafioProdutos/actions/workflows/ci.yml/badge.svg)](https://github.com/emanuelHenrique-br/desafioProdutos/actions/workflows/ci.yml)
+
 Aplicação de terminal que busca um produto pelo identificador, valida a entrada e retorna JSON. O banco pode ser iniciado com Docker Compose; a consulta usa parâmetros SQL, sem concatenar a entrada do usuário.
 
 ## Tecnologias e organização
@@ -61,6 +63,8 @@ npm run test:integration
 ```
 
 O primeiro comando não precisa de banco nem de `.env`: cobre validação, consulta parametrizada, ausência de produto e erros de conexão. O segundo exige que `npm run db:up` já tenha concluído. Importar `banco.js` não inicia conexão ou execução automaticamente.
+
+O GitHub Actions executa os testes unitários e de integração com MySQL em Node.js 22 e 24 a cada push e pull request.
 
 ## Configuração
 
